@@ -33,11 +33,20 @@ export default function LoginScreen() {
       setLoading(true);
       const response = await login(email.trim(), password);
 
-      if (response.success && response.token) {
-        await authLogin(response.token, response.user);
-        router.replace('/(tabs)');
-      } else {
+      if (!response.success || !response.token) {
         Alert.alert('Login Failed', response.message || 'Invalid credentials');
+        return;
+      }
+
+      // Save JWT + user (token goes into AsyncStorage so face-verify can use it).
+      // Pass the server's hasFaceRegistered so the store & AsyncStorage are
+      // updated in one call — no separate AsyncStorage read needed.
+      await authLogin(response.token, response.user, response.hasFaceRegistered);
+
+      if (response.hasFaceRegistered) {
+        router.replace('/verify-face');
+      } else {
+        router.replace('/(tabs)');
       }
     } catch (error: any) {
       Alert.alert(

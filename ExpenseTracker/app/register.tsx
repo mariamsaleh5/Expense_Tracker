@@ -11,10 +11,10 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
+
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { register } from '@/src/api/auth.api';
-import { login as loginApi } from '@/src/api/auth.api';
 import { useAuth } from '@/src/store/authStore';
 
 export default function RegisterScreen() {
@@ -26,86 +26,117 @@ export default function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const { login: authLogin } = useAuth();
 
-  const handleRegister = async () => {
-    if (!name.trim() || !email.trim() || !password.trim() || !confirmPassword.trim()) {
-      Alert.alert('Missing Fields', 'Please fill in all fields');
-      return;
-    }
-    if (password !== confirmPassword) {
-      Alert.alert('Password Mismatch', 'Passwords do not match');
-      return;
-    }
-    if (password.length < 6) {
-      Alert.alert('Weak Password', 'Password must be at least 6 characters');
+const handleRegister = async () => {
+  if (
+    !name.trim() ||
+    !email.trim() ||
+    !password.trim() ||
+    !confirmPassword.trim()
+  ) {
+    Alert.alert(
+      "Missing Fields",
+      "Please fill in all fields"
+    );
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    Alert.alert(
+      "Password Mismatch",
+      "Passwords do not match"
+    );
+    return;
+  }
+
+  if (password.length < 6) {
+    Alert.alert(
+      "Weak Password",
+      "Password must be at least 6 characters"
+    );
+    return;
+  }
+
+  try {
+    setLoading(true);
+
+    const regResponse = await register(
+      name.trim(),
+      email.trim(),
+      password
+    );
+
+    if (!regResponse.success) {
+      Alert.alert(
+        "Registration Failed",
+        regResponse.message ||
+          "Could not create account"
+      );
       return;
     }
 
-    try {
-      setLoading(true);
-      const regResponse = await register(name.trim(), email.trim(), password);
+    console.log("✅ Registration successful");
+    console.log("👤 User:", regResponse.user);
 
-      if (regResponse.success) {
-        // Auto-login after registration
-        const loginResponse = await loginApi(email.trim(), password);
-        if (loginResponse.success && loginResponse.token) {
-          await authLogin(loginResponse.token, loginResponse.user);
-          router.replace('/(tabs)');
-        } else {
-          Alert.alert('Registered!', 'Account created. Please log in.');
-          router.replace('/login');
-        }
-      } else {
-        Alert.alert('Registration Failed', regResponse.message || 'Could not create account');
-      }
-    }catch (error: any) {
-  console.log("========== ERROR ==========");
-  console.log(error);
-  console.log("Message:", error.message);
-  console.log("Response:", error.response?.data);
-  console.log("===========================");
+    // Save token + user
+    await authLogin(
+      regResponse.token,
+      regResponse.user
+    );
 
-  Alert.alert(
-    "Registration Failed",
-    error.response?.data?.message || error.message
-  );
-} finally {
-      setLoading(false);
-    }
-  };
+    console.log("🔐 JWT saved");
+
+    // Go to face registration
+    router.replace("/register-face");
+
+  } catch (error: any) {
+    console.log("========== ERROR ==========");
+    console.log(error);
+    console.log("Message:", error.message);
+    console.log(
+      "Response:",
+      error.response?.data
+    );
+    console.log("===========================");
+
+    Alert.alert(
+      "Registration Failed",
+      error.response?.data?.message ||
+        error.message
+    );
+
+  } finally {
+    setLoading(false);
+  }
+}
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.logoCircle}>
-            <Ionicons name="person-add" size={36} color="#FFFFFF" />
+            <Ionicons name="wallet-outline" size={36} color="#FFFFFF" />
           </View>
-          <Text style={styles.appName}>Create Account</Text>
-          <Text style={styles.tagline}>Join ExpenseTracker today</Text>
+          <Text style={styles.appName}>SpendWise</Text>
+          <Text style={styles.tagline}>Track every penny, effortlessly</Text>
         </View>
 
-        {/* Card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Sign Up 🎉</Text>
-          <Text style={styles.cardSubtitle}>Fill in the details below</Text>
+          <Text style={styles.cardTitle}>Create Account</Text>
+          <Text style={styles.cardSubtitle}>Join us and take control of your finances</Text>
 
           {/* Name */}
           <View style={styles.inputWrapper}>
             <Ionicons name="person-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
-              placeholder="Full name"
+              placeholder="Full Name"
               placeholderTextColor="#94A3B8"
               value={name}
               onChangeText={setName}
+              autoCapitalize="words"
             />
           </View>
 
@@ -116,10 +147,10 @@ export default function RegisterScreen() {
               style={styles.input}
               placeholder="Email address"
               placeholderTextColor="#94A3B8"
-              autoCapitalize="none"
-              keyboardType="email-address"
               value={email}
               onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
             />
           </View>
 
@@ -127,62 +158,54 @@ export default function RegisterScreen() {
           <View style={styles.inputWrapper}>
             <Ionicons name="lock-closed-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
             <TextInput
-              style={[styles.input, { flex: 1 }]}
-              placeholder="Password (min 6 chars)"
+              style={styles.input}
+              placeholder="Password"
               placeholderTextColor="#94A3B8"
-              secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
+              secureTextEntry={!showPassword}
             />
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
-              <Ionicons
-                name={showPassword ? 'eye-outline' : 'eye-off-outline'}
-                size={20}
-                color="#94A3B8"
-              />
+            <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowPassword(!showPassword)}>
+              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color="#94A3B8" />
             </TouchableOpacity>
           </View>
 
           {/* Confirm Password */}
           <View style={styles.inputWrapper}>
-            <Ionicons name="shield-checkmark-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
+            <Ionicons name="lock-closed-outline" size={20} color="#94A3B8" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
-              placeholder="Confirm password"
+              placeholder="Confirm Password"
               placeholderTextColor="#94A3B8"
-              secureTextEntry={!showPassword}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
+              secureTextEntry={!showPassword}
             />
           </View>
 
-          {/* Register Button */}
           <TouchableOpacity
             style={[styles.registerBtn, loading && styles.btnDisabled]}
             onPress={handleRegister}
             disabled={loading}
-            activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
+                <Ionicons name="person-add-outline" size={20} color="#FFFFFF" />
                 <Text style={styles.registerBtnText}>Create Account</Text>
-                <Ionicons name="arrow-forward" size={20} color="#fff" />
               </>
             )}
           </TouchableOpacity>
 
-          {/* Login Link */}
-          <TouchableOpacity
-            onPress={() => router.push('/login')}
-            style={styles.loginLink}
-          >
+          <View style={styles.loginLink}>
             <Text style={styles.loginText}>
               Already have an account?{' '}
-              <Text style={styles.loginBold}>Sign in</Text>
+              <Text style={styles.loginBold} onPress={() => router.replace('/login')}>
+                Sign In
+              </Text>
             </Text>
-          </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -299,4 +322,5 @@ const styles = StyleSheet.create({
     color: '#6366F1',
     fontWeight: '700',
   },
-});
+})
+;
